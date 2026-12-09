@@ -13,7 +13,12 @@ import playsound3
 import click
 import slint
 import slint.models
-from sportident import SIReaderReadout, SIReaderException, SIReaderCardChanged
+from sportident import (
+    SIReaderReadout,
+    SIReaderException,
+    SIReaderCardChanged,
+    SIReaderTimeout,
+)
 import serial.tools.list_ports
 
 from easysnec.grading import InputData, COURSES, ScoreType, Grade, Course, SuccessStatus
@@ -174,7 +179,7 @@ class AppWindowPy(AppWindow):
 
             print("success!")
             return True
-        except SIReaderException:
+        except (SIReaderException, SIReaderTimeout):
             return False
 
     @slint.callback
@@ -188,7 +193,7 @@ class AppWindowPy(AppWindow):
             self._si_reader = self._serial_interface.bind_si_reader(port)
             self.si_connected = True
             print("success!")
-        except SIReaderException:
+        except (SIReaderException, SIReaderTimeout):
             self.si_connected = False
 
     @slint.callback
@@ -266,7 +271,14 @@ class SerialInterface(Protocol):
 class ConcreteSerialInterface(SerialInterface):
     @override
     def get_port_list(self) -> list[ListPortInfo]:
-        return [port.device for port in serial.tools.list_ports.comports()]
+        # SI readers are USB devices. Skip ports with no USB vendor id (e.g.
+        # macOS's built-in debug-console and Bluetooth ports): probing one
+        # blocks for ~10s waiting on a reply that never comes.
+        return [
+            port.device
+            for port in serial.tools.list_ports.comports()
+            if port.vid is not None
+        ]
 
     @override
     def bind_si_reader(self, port: str) -> SIReaderReadout:
