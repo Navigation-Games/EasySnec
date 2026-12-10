@@ -46,6 +46,7 @@ export component AppWindow inherits Window {
     init => {
         // force the light theme regardless of the system color scheme
         Palette.color-scheme = ColorScheme.light;
+        update-font-size();
     }
 
     time_refresh_timer := Timer {
@@ -67,12 +68,24 @@ export component AppWindow inherits Window {
         triggered => { request-check-si() }
     }
 
-    title: "EasyGec";
+    title: "EasySnec";
 
     background: Theme.window_bg;
 
-    preferred-height: 480px;
-    preferred-width: 640px;
+    // Grow all text with the window. Set in `changed` handlers, not a binding, to
+    // avoid a binding loop (text size -> layout -> window size -> text size).
+    function update-font-size() {
+        root.default-font-size = Theme.base_font_size * max(1, min(
+            root.width / Theme.smallest_window_width,
+            root.height / Theme.smallest_window_height));
+    }
+    changed width => { update-font-size(); }
+    changed height => { update-font-size(); }
+
+    preferred-height: Theme.smallest_window_height;
+    preferred-width: Theme.smallest_window_width;
+    min-height: Theme.smallest_window_height;
+    min-width: Theme.smallest_window_width;
 
     // [TODO]: verify that this works on windows / some platform that renders icons
     icon: @image-url("resources/navigation_games_logo_no_background.png");

@@ -1,79 +1,61 @@
-import { AboutSlint, VerticalBox, Button, ComboBox, ListView } from "std-widgets.slint";
+import { VerticalBox, ComboBox } from "std-widgets.slint";
 import { HorizontalDivider, OutlineButton } from "components.slint";
-import {Grade, Mistake, ResultType, MistakeType} from "datatypes.slint";
+import { Grade, MistakeType } from "datatypes.slint";
+import { Theme } from "theme.slint";
 
-
-component MistakeDisplay inherits Text {
-    in property<Mistake> mistake;
-
-    states [
-        missing when mistake.type == MistakeType.missed: {
-            text: "Missed Checkpoint \{mistake.checkpoint}!";
-        }
-
-        // [TODO]: why???? this should work with mistake.type == MistakeType.no_finish etc, but does not
-        no-start when mistake.checkpoint == -1: {
-            text: "Missed Start";
-        }
-        no-finish when mistake.checkpoint == -2: {
-            text: "Missed Finish";
-        }
-        shuffle when mistake.checkpoint == -3: {
-            text: "Out of Order";
-        }
-    ]
-
-
-    vertical-alignment: TextVerticalAlignment.center;
-    horizontal-alignment: TextHorizontalAlignment.center;
-
-    font-size: 40pt;
-    height: 80px;
-}
-
+//   +--------------------------+--------------------------+
+//   | Frog                     |                          |
+//   | Change course to [Frog v]|          (face)          |
+//   | ------------------------ |                          |
+//   |                          |                          |
+//   | Missed 2, 5 and 7        |          12:34           |
+//   |                          |        [Return to setup] |
+//   +--------------------------+--------------------------+
 export component RunningWindow inherits Rectangle {
     // the default is useful for the slint viewer, and otherwise discarded
     in property <Grade> grade: {
-        course: "dog",
-        result: "success",
-        time: "now",
-        mistakes:[
-            {checkpoint:1, type: MistakeType.missed},
-            {checkpoint:2, type: MistakeType.missed},
-            {checkpoint:3, type: MistakeType.missed},
-            {checkpoint:4, type: MistakeType.missed},
-            {checkpoint:5, type: MistakeType.missed},
-        ],
+        course: "Frog",
+        result: "misses",
+        time: "12:34",
+        summary: @markdown("Missed 2, 5 and 7"),
+        mistakes: [],
     };
 
-    // height: 900px;
-    // width: 1400px;
     in property <[string]> courses;
 
     callback request-return-to-settings;
     callback request-regrade(course:string);
+
 
     changed courses => {
         course-dropdown.current-index = 0;
         course-dropdown.current-value = courses[0];
     }
 
-
     changed grade => pop.start();
 
-
     HorizontalLayout {
-        alignment: LayoutAlignment.stretch;
         VerticalBox {
-            horizontal-stretch: 0.5;
+            // equal halves regardless of content
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
             padding: 10px;
             spacing: 8px;
-            HorizontalLayout{
-                spacing: 10px;
+
+            Text {
+                text: grade.course;
+                font-size: Theme.course_name_size * 1rem;
+                font-weight: 700;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
                 Text {
-                    text: "Course: ";
-                    vertical-alignment: TextVerticalAlignment.center;
-                    font-size: 25pt;
+                    text: "Change course to";
+                    vertical-alignment: center;
                 }
                 course-dropdown := ComboBox {
                     model: courses;
@@ -85,14 +67,21 @@ export component RunningWindow inherits Rectangle {
 
             HorizontalDivider { }
 
-            ListView {
-                for item[index] in grade.mistakes: MistakeDisplay { mistake:item; }
+            Rectangle { height: Theme.space_above_summary * 1rem; }
+
+            // StyledText so numbers can be bold/red
+            StyledText {
+                text: grade.summary;
+                default-font-size: Theme.mistake_summary_size * 1rem;
+                default-color: black;
             }
+            Rectangle { vertical-stretch: 1; }
         }
 
         result-panel := VerticalBox {
-            horizontal-stretch: 0.5;
-            preferred-width: 200px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
 
             property <float> pop-progress: 1.0;
             animate pop-progress { duration: 600ms; easing: spring(0.4); }
@@ -109,7 +98,6 @@ export component RunningWindow inherits Rectangle {
                 }
             }
 
-
             image-holder := Rectangle {
                 vertical-stretch: 1;
                 response_image := Image {
@@ -119,17 +107,18 @@ export component RunningWindow inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                 }
             }
-            VerticalBox {
-                alignment: LayoutAlignment.start;
 
-                if !grade.time.is-empty: Text {
-                    font-size: 40pt;
-                    horizontal-alignment: TextHorizontalAlignment.center;
-                    text: "Time: \{grade.time}";
-                }
-                response_text := Text {
-                    font-size: 40pt;
-                    horizontal-alignment: TextHorizontalAlignment.center;
+            if !grade.time.is-empty: Text {
+                text: grade.time;
+                font-size: Theme.time_size * 1rem;
+                horizontal-alignment: center;
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                OutlineButton {
+                    text: "Return to setup";
+                    clicked => { request-return-to-settings(); }
                 }
             }
 
@@ -137,30 +126,16 @@ export component RunningWindow inherits Rectangle {
                 success when grade.result == "success": {
                     response_image.source: @image-url("resources/party-popper.png");
                     // response_image.source: @image-url("resources/YayFace.png");
-                    response_text.text: "Good job!";
                 }
                 incomplete when grade.result == "misses": {
                     response_image.source: @image-url("resources/melting-face.png");
                     // response_image.source: @image-url("resources/TryAgainFace.png");
-                    response_text.text: "Almost there!";
                 }
                 fail when grade.result == "incomplete": {
-                    response_text.text: "Try Again!";
                     response_image.source: @image-url("resources/melting-face.png");
                     // response_image.source: @image-url("resources/OopsFace.png");
                 }
             ]
-        }
-    }
-
-    VerticalBox {
-        alignment: LayoutAlignment.end;
-        HorizontalLayout {
-            alignment: LayoutAlignment.end;
-            OutlineButton {
-                text: "Return to setup";
-                clicked => { request-return-to-settings(); }
-            }
         }
     }
 }

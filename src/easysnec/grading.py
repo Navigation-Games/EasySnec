@@ -185,6 +185,42 @@ class Grade:
 
         return scoring_output
 
+    @cached_property
+    def punch_order(self) -> list[int]:
+        """Course positions in the order they were punched, e.g. [1, 3, 2, 4, 5].
+
+        Extra controls are skipped; repeats count once.
+        """
+        order = []
+        for station in self.input_data.stations:
+            if station in self.course.stations:
+                position = self.course.stations.index(station) + 1
+                if position not in order:
+                    order.append(position)
+        return order
+
+    @cached_property
+    def mistake_summary(self) -> str:
+        """Markdown line for the result screen, using course positions, e.g.
+        "Missed 2, 5 and the finish" or "All found, but wrong order:" + sequence.
+        Empty for a clean run.
+        """
+        missed = [str(index + 1) for index in self.missed_checkpoint_indices]
+        if not self.input_data.start_time:
+            missed.insert(0, "the start")
+        if not self.input_data.finish_time:
+            missed.append("the finish")
+        if missed:
+            return "Missed " + join_with_and(missed)
+
+        order = self.punch_order
+        if order != sorted(order):
+            out_of_place = out_of_place_positions(order)
+            numbers = [highlight(n) if n in out_of_place else str(n) for n in order]
+            # "  \n" is a Markdown line break.
+            return "All found, but wrong order:  \n" + " - ".join(numbers)
+        return ""
+
     def to_slint(self, SlintGrade, SlintMistake, SlintMistakeType):
         mistakes = [
             SlintMistake(checkpoint=c + 1, type=SlintMistakeType.missed)
@@ -236,7 +272,42 @@ class Grade:
             result=status,
             time=time_text,
             mistakes=slint.ListModel(mistakes),
+            summary=slint.StyledText.from_markdown(self.mistake_summary),
         )
+
+
+HIGHLIGHT_COLOR = "#d62d20"
+
+
+def highlight(number: int) -> str:
+    """Markdown for a bold red number."""
+    return f'<font color="{HIGHLIGHT_COLOR}">**{number}**</font>'
+
+
+def out_of_place_positions(order: list[int]) -> set[int]:
+    """Numbers not in the longest increasing subsequence of `order`.
+
+    1-5-2-3-4 gives {5}; in a tie (1-3-2) the number that came too early, {3}.
+    """
+    # best_run_ending_at[i]: indexes of the longest increasing run ending at order[i]
+    best_run_ending_at: list[list[int]] = []
+    for i, number in enumerate(order):
+        best = [i]
+        for j in range(i):
+            # ">=" prefers the later run on ties
+            if order[j] < number and len(best_run_ending_at[j]) + 1 >= len(best):
+                best = best_run_ending_at[j] + [i]
+        best_run_ending_at.append(best)
+
+    keep = max(best_run_ending_at, key=len, default=[])
+    return {number for i, number in enumerate(order) if i not in keep}
+
+
+def join_with_and(items: list[str]) -> str:
+    """"2", "2 and 5", "2, 5 and 7"."""
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 @dataclass(frozen=True)
