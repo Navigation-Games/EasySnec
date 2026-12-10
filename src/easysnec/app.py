@@ -13,7 +13,12 @@ import playsound3
 import click
 import slint
 import slint.models
-from sportident import SIReaderReadout, SIReaderException, SIReaderCardChanged
+from sportident import (
+    SIReaderReadout,
+    SIReaderException,
+    SIReaderCardChanged,
+    SIReaderTimeout,
+)
 import serial.tools.list_ports
 
 from easysnec.grading import InputData, ScoreType, Grade, SuccessStatus
@@ -74,6 +79,7 @@ class AppWindowPy(AppWindow):
     _si_reader: SIReaderReadout | MockSIReader | None = None
     _serial_interface: SerialInterface
     _input_data: InputData | None
+    _previous_all_ports: list[ListPortInfo] = []
     _course_manager: CourseManager = CourseManager()
 
     # CALLBACKS
@@ -89,15 +95,23 @@ class AppWindowPy(AppWindow):
     def request_update_ports(self) -> None:
         new_ports = self._serial_interface.get_port_list()
 
+        if set(new_ports) == set(self._previous_all_ports):
+            return
+
+        self._previous_all_ports = new_ports
+
+        # TODO: str(port) -> port.name
+        si_ports = list(filter(lambda port: self._check_port_is_si(str(port)), new_ports))
+
         old_ports = slint.models.ModelIterator(self.available_ports)
 
         # TODO: writing to properties always triggers updates in the system, even if nothing has changed. use getters/setters to do some equivalence checking?
 
         # if iter_not_the_same
         # NOTE: is it cleaner to do this with set equality?
-        if any(map(lambda pair: pair[0] != pair[1], zip_longest(new_ports, old_ports))):
+        if any(map(lambda pair: pair[0] != pair[1], zip_longest(si_ports, old_ports))):
             # actually do an update
-            self.available_ports = slint.ListModel(new_ports)
+            self.available_ports = slint.ListModel(si_ports)
 
 
     def update_course_sets(self) -> None:
@@ -136,6 +150,17 @@ class AppWindowPy(AppWindow):
             out += str(int(checkpoint)) + " "
         return out
 
+    def _check_port_is_si(self, port:str) -> bool:
+        print(f"checking port {port}...")
+        try:
+            reader = self._serial_interface.bind_si_reader(port)
+            reader.disconnect()
+
+            print("success!")
+            return True
+        except (SIReaderException, SIReaderTimeout):
+            return False
+
     @slint.callback
     def request_connect_si(self, port: str) -> None:
         print(f"trying to connect to port {port}...")
@@ -147,7 +172,7 @@ class AppWindowPy(AppWindow):
             self._si_reader = self._serial_interface.bind_si_reader(port)
             self.si_connected = True
             print("success!")
-        except SIReaderException:
+        except (SIReaderException, SIReaderTimeout):
             self.si_connected = False
 
     @slint.callback
@@ -230,7 +255,14 @@ class SerialInterface(Protocol):
 class ConcreteSerialInterface(SerialInterface):
     @override
     def get_port_list(self) -> list[ListPortInfo]:
-        return [port.device for port in serial.tools.list_ports.comports()]
+        # SI readers are USB devices. Skip ports with no USB vendor id (e.g.
+        # macOS's built-in debug-console and Bluetooth ports): probing one
+        # blocks for ~10s waiting on a reply that never comes.
+        return [
+            port.device
+            for port in serial.tools.list_ports.comports()
+            if port.vid is not None
+        ]
 
     @override
     def bind_si_reader(self, port: str) -> SIReaderReadout:
@@ -276,12 +308,12 @@ class MockWindowPy(MockWindow, SerialInterface):
         ports = [port.device for port in serial.tools.list_ports.comports()]
 
         if self.si_reader_connection_status:
-            ports.append(self.si_reader_port)
+            ports.append(self.si_reader_port) # TODO: this is not a ListPortInfo!!
 
         return ports
 
     @override
-    def bind_si_reader(self, port: str) -> SIReaderReadout | MockSIReader:
+    def bind_si_reader(self, port: str) -> MockSIReader:
         if port != self.si_reader_port:
             raise SIReaderException()
 

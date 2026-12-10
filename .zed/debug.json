@@ -1,0 +1,31 @@
+// Zed debug configurations. Run with `debugger: start` (F4) and pick one.
+// Zed provides debugpy itself and uses the project's .venv interpreter.
+[
+  {
+    "label": "EasySnec",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "module": "easysnec.main",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "justMyCode": true
+  },
+  {
+    "label": "EasySnec (mock SI reader)",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "module": "easysnec.main",
+    "args": ["--mock"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "justMyCode": true
+  },
+  {
+    // --no-cov: coverage tracing stops breakpoints from being hit
+    "label": "pytest",
+    "adapter": "Debugpy",
+    "request": "launch",
+    "module": "pytest",
+    "args": ["--no-cov"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "justMyCode": true
+  }
+]
