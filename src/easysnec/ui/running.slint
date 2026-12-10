@@ -10,7 +10,7 @@ import { Theme } from "theme.slint";
 //   | Change course to [Frog v]|          (face)          |
 //   | ------------------------ |                          |
 //   |                          |                          |
-//   | Missed 2, 5 and 7        |       Time: 12:34        |
+//   | Missed 2, 5 and 7        |          12:34           |
 //   |                          |        [Return to setup] |
 //   +--------------------------+--------------------------+
 //
@@ -144,7 +144,7 @@ export component RunningWindow inherits Rectangle {
             }
 
             if !grade.time.is-empty: Text {
-                text: "Time: \{grade.time}";
+                text: grade.time;  // just the time, e.g. "12:34"
                 font-size: Theme.time_size * root.scale;
                 horizontal-alignment: center;
             }
