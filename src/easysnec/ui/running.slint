@@ -26,18 +26,6 @@ export component RunningWindow inherits Rectangle {
     callback request-return-to-settings;
     callback request-regrade(course:string);
 
-    // Text-size multiplier: 1 at the smallest window. Set in `changed` handlers, not
-    // a binding, to avoid a binding loop (text size -> layout -> size -> text size).
-    property <float> scale: 1;
-    function update-scale() {
-        // minus the 40px header
-        scale = max(1, min(
-            root.width / Theme.smallest_window_width,
-            root.height / (Theme.smallest_window_height - 40px)));
-    }
-    init => { update-scale(); }
-    changed width => { update-scale(); }
-    changed height => { update-scale(); }
 
     changed courses => {
         course-dropdown.current-index = 0;
@@ -57,7 +45,7 @@ export component RunningWindow inherits Rectangle {
 
             Text {
                 text: grade.course;
-                font-size: Theme.course_name_size * root.scale;
+                font-size: Theme.course_name_size * 1rem;
                 font-weight: 700;
                 overflow: elide;
             }
@@ -67,7 +55,6 @@ export component RunningWindow inherits Rectangle {
                 alignment: start;
                 Text {
                     text: "Change course to";
-                    font-size: Theme.change_course_label_size * root.scale;
                     vertical-alignment: center;
                 }
                 course-dropdown := ComboBox {
@@ -80,12 +67,12 @@ export component RunningWindow inherits Rectangle {
 
             HorizontalDivider { }
 
-            Rectangle { height: Theme.space_above_summary * root.scale; }
+            Rectangle { height: Theme.space_above_summary * 1rem; }
 
             // StyledText so numbers can be bold/red
             StyledText {
                 text: grade.summary;
-                default-font-size: Theme.mistake_summary_size * root.scale;
+                default-font-size: Theme.mistake_summary_size * 1rem;
                 default-color: black;
             }
             Rectangle { vertical-stretch: 1; }
@@ -123,7 +110,7 @@ export component RunningWindow inherits Rectangle {
 
             if !grade.time.is-empty: Text {
                 text: grade.time;
-                font-size: Theme.time_size * root.scale;
+                font-size: Theme.time_size * 1rem;
                 horizontal-alignment: center;
             }
 

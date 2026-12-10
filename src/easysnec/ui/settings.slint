@@ -59,7 +59,7 @@ export component SettingsWindow inherits VerticalLayout {
 
 
     big_message := Text {
-        font-size: Theme.start_message_size;
+        font-size: Theme.start_message_size * 1rem;
         font-weight: 700;
         color: black;
         wrap: word-wrap;
@@ -98,7 +98,7 @@ export component SettingsWindow inherits VerticalLayout {
         background: Theme.chrome_bg;
         drop-shadow-blur: 2px;
         drop-shadow-color: Theme.chrome_shadow;
-        height: 40px;
+        height: 3rem;  // grows with the text, so Start fits
 
         Rectangle {
             y: 0;
