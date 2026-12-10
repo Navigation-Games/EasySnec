@@ -71,8 +71,9 @@ export component AppWindow inherits Window {
 
     background: Theme.window_bg;
 
-    // The app opens maximized (see maximize_window in app.py); this is the size it
-    // returns to when un-maximized, and the smallest size the window can be dragged to.
+    // Open maximized. Users can still un-maximize; the window then goes to its
+    // preferred size below, and can't be dragged smaller than the min size.
+    maximized: true;
     preferred-height: Theme.smallest_window_height;
     preferred-width: Theme.smallest_window_width;
     min-height: Theme.smallest_window_height;

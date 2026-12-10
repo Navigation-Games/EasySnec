@@ -325,43 +325,6 @@ class MockWindowPy(MockWindow, SerialInterface):
         self.mock_si_reader.insert_flag = True
 
 
-# Must match `title:` in ui/app_window.slint.
-APP_WINDOW_TITLE = "EasyGec"
-
-
-def maximize_window(title: str) -> None:
-    """Maximize this program's window with the given title. Windows only.
-
-    Slint's Python API has no way to start a window maximized, so on Windows we ask
-    the operating system directly. On Mac and Linux this does nothing, and the window
-    opens at its preferred size from app_window.slint.
-    """
-    import sys
-
-    if sys.platform != "win32":
-        return
-
-    import ctypes
-    import os
-
-    user32 = ctypes.windll.user32
-    SW_MAXIMIZE = 3
-    our_process = os.getpid()
-
-    # Look through the open windows for ours: right title, owned by this process.
-    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-    def check_window(hwnd, _):
-        process = ctypes.c_ulong()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process))
-        text = ctypes.create_unicode_buffer(256)
-        user32.GetWindowTextW(hwnd, text, 256)
-        if process.value == our_process and text.value == title:
-            user32.ShowWindow(hwnd, SW_MAXIMIZE)
-        return True  # keep looking
-
-    user32.EnumWindows(check_window, 0)
-
-
 @click.command
 @click.option("--mock", is_flag=True)
 def main(mock: bool):
@@ -385,10 +348,6 @@ def main(mock: bool):
 
     # NOTE: make a coroutine for polling the SI reader here
     async def main_receiver() -> None:
-        # The window exists once the event loop is running, so maximize it here.
-        await asyncio.sleep(0.1)
-        maximize_window(APP_WINDOW_TITLE)
-
         result = await asyncio.sleep(0.5, result="hello")
         print(f"{result} from coroutine")
 
