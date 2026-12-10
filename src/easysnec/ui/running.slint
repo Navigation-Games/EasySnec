@@ -9,19 +9,20 @@ import { Theme } from "theme.slint";
 //   | Frog                     |                          |
 //   | Change course to [Frog v]|          (face)          |
 //   | ------------------------ |                          |
+//   |                          |                          |
 //   | Missed 2, 5 and 7        |       Time: 12:34        |
-//   |                          |      Almost there!       |
 //   |                          |        [Return to setup] |
 //   +--------------------------+--------------------------+
 //
 // Text sizes come from theme.slint and grow with the window (see `scale`).
+// The face alone says how it went; there's no "Good job!" / "Almost there!" text.
 export component RunningWindow inherits Rectangle {
     // the default is useful for the slint viewer, and otherwise discarded
     in property <Grade> grade: {
         course: "Frog",
         result: "misses",
         time: "12:34",
-        summary: "Missed 2, 5 and 7",
+        summary: @markdown("Missed 2, 5 and 7"),
         mistakes: [],
     };
 
@@ -94,17 +95,23 @@ export component RunningWindow inherits Rectangle {
 
             HorizontalDivider { }
 
-            // Everything missed, in one line (wraps if it's long), e.g. "Missed 2, 5 and 7".
-            Text {
+            // Breathing room between the course controls and the summary.
+            Rectangle { height: Theme.space_above_summary * root.scale; }
+
+            // What went wrong (wraps if it's long): "Missed 2, 5 and 7", or
+            // "All found, but wrong order:" with the punch sequence on the next line
+            // and out-of-place numbers in bold red, e.g. "1 - 3 - 2 - 4 - 5".
+            // StyledText (not Text) so some words can be bold and colored.
+            StyledText {
                 text: grade.summary;
-                font-size: Theme.mistake_summary_size * root.scale;
-                wrap: word-wrap;
-                vertical-stretch: 1;
-                vertical-alignment: top;
+                default-font-size: Theme.mistake_summary_size * root.scale;
+                default-color: black;
             }
+            // Pushes the summary to the top of the space that's left.
+            Rectangle { vertical-stretch: 1; }
         }
 
-        // ---- Right half: face, time, message, and the way back to setup ----
+        // ---- Right half: face, time, and the way back to setup ----
         result-panel := VerticalBox {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -142,13 +149,7 @@ export component RunningWindow inherits Rectangle {
                 horizontal-alignment: center;
             }
 
-            response_text := Text {
-                font-size: Theme.result_message_size * root.scale;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
-
-            // In its own row, so it never covers the message above it.
+            // In its own row, so it never covers the time above it.
             HorizontalLayout {
                 alignment: end;
                 OutlineButton {
@@ -161,15 +162,12 @@ export component RunningWindow inherits Rectangle {
                 success when grade.result == "success": {
                     response_image.source: @image-url("resources/party-popper.png");
                     // response_image.source: @image-url("resources/YayFace.png");
-                    response_text.text: "Good job!";
                 }
                 incomplete when grade.result == "misses": {
                     response_image.source: @image-url("resources/melting-face.png");
                     // response_image.source: @image-url("resources/TryAgainFace.png");
-                    response_text.text: "Almost there!";
                 }
                 fail when grade.result == "incomplete": {
-                    response_text.text: "Try Again!";
                     response_image.source: @image-url("resources/melting-face.png");
                     // response_image.source: @image-url("resources/OopsFace.png");
                 }

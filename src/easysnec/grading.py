@@ -186,31 +186,55 @@ class Grade:
         return scoring_output
 
     @cached_property
+    def punch_order(self) -> list[int]:
+        """The order the runner visited the course's checkpoints, by course position.
+
+        For a course whose checkpoints are 1, 2, 3, 4, 5, a runner who swapped the
+        2nd and 3rd gives [1, 3, 2, 4, 5]. Punches at controls that aren't on this
+        course are left out, and a checkpoint punched twice counts only the first time.
+        """
+        order = []
+        for station in self.input_data.stations:
+            if station in self.course.stations:
+                position = self.course.stations.index(station) + 1
+                if position not in order:
+                    order.append(position)
+        return order
+
+    @cached_property
     def mistake_summary(self) -> str:
-        """One line for the result screen saying everything the runner missed.
+        """One line for the result screen saying what went wrong.
 
         Checkpoints are named by their position in the course (1 for the first
         checkpoint, 2 for the second, ...), not by control code, because that's
         how kids count them on their map.
 
-        Examples:
+        The line is Markdown, so out-of-place numbers can be highlighted. Examples:
             "Missed 2, 5 and 7"
             "Missed the start, 3 and the finish"
-            "Out of order"   (nothing missed, but punched in the wrong order)
-            ""               (a clean run)
+            "All found, but wrong order:  \n1 - **3** - 2 - 4 - 5"
+                (two lines; the 3 is highlighted, see highlight())
+            ""                                      (a clean run)
+
+        Missed checkpoints come first: if anything was missed, that's the line.
         """
         missed = [str(index + 1) for index in self.missed_checkpoint_indices]
         if not self.input_data.start_time:
             missed.insert(0, "the start")
         if not self.input_data.finish_time:
             missed.append("the finish")
-
         if missed:
             return "Missed " + join_with_and(missed)
-        if self.status != SuccessStatus.SUCCESS:
-            # Same rule as the "shuffle" mistake in to_slint(): every checkpoint,
-            # the start and the finish were punched, yet the run didn't pass.
-            return "Out of order"
+
+        order = self.punch_order
+        if order != sorted(order):
+            out_of_place = out_of_place_positions(order)
+            numbers = [highlight(n) if n in out_of_place else str(n) for n in order]
+            # The sequence goes on its own line: in Markdown, two spaces before a
+            # newline mean "line break here".
+            # Note: if the sequence itself wraps, a line can start with "- ". Slint's
+            # StyledText ignores non-breaking spaces, so there's no easy way to prevent it.
+            return "All found, but wrong order:  \n" + " - ".join(numbers)
         return ""
 
     def to_slint(self, SlintGrade, SlintMistake, SlintMistakeType):
@@ -265,8 +289,47 @@ class Grade:
             time=time_text,
             mistakes=slint.ListModel(mistakes),
             # The result screen shows this one line instead of the mistakes list.
-            summary=self.mistake_summary,
+            summary=slint.StyledText.from_markdown(self.mistake_summary),
         )
+
+
+# Color for out-of-place numbers in the wrong-order sequence. A strong red that still
+# reads well on the light background.
+HIGHLIGHT_COLOR = "#d62d20"
+
+
+def highlight(number: int) -> str:
+    """Markdown for a number shown in bold and red on the result screen."""
+    return f'<font color="{HIGHLIGHT_COLOR}">**{number}**</font>'
+
+
+def out_of_place_positions(order: list[int]) -> set[int]:
+    """The numbers to highlight in a wrong-order punch sequence.
+
+    We keep the longest run of numbers that are already in the right order
+    (they don't have to be next to each other), and call everything else out of place.
+    For 1 - 3 - 2 - 4 - 5 that keeps 1, 2, 4, 5 and highlights the 3.
+    For 1 - 5 - 2 - 3 - 4 it keeps 1, 2, 3, 4 and highlights only the 5,
+    rather than blaming the 2, 3 and 4 for coming after it.
+
+    When two answers are equally good (2 - 1 - 3: was it the 2 or the 1?), we
+    highlight the number that came too early (the 2).
+    (Programmers know this as the "longest increasing subsequence".)
+    """
+    # best_run_ending_at[i] = the longest in-order run that ends with order[i],
+    # stored as a list of positions in `order`.
+    best_run_ending_at: list[list[int]] = []
+    for i, number in enumerate(order):
+        best = [i]
+        for j in range(i):
+            # ">=" so that among equally long runs we keep the later one; that way a
+            # number that came too early (the 3 in 1 - 3 - 2) is the one highlighted.
+            if order[j] < number and len(best_run_ending_at[j]) + 1 >= len(best):
+                best = best_run_ending_at[j] + [i]
+        best_run_ending_at.append(best)
+
+    keep = max(best_run_ending_at, key=len, default=[])
+    return {number for i, number in enumerate(order) if i not in keep}
 
 
 def join_with_and(items: list[str]) -> str:

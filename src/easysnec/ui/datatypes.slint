@@ -20,9 +20,11 @@ export struct Grade {
     result: string,
     course: string,
     time: string,
-    // One line saying everything missed, e.g. "Missed 2, 5 and the finish".
-    // Built in Python (Grade.mistake_summary in grading.py); empty for a clean run.
-    summary: string,
+    // What went wrong, e.g. "Missed 2, 5 and the finish", or "All found, but wrong
+    // order:" with "1 - 3 - 2 - 4 - 5" on the next line and the 3 in bold red.
+    // Styled text so some numbers can be highlighted. Built in Python (Grade.mistake_summary in
+    // grading.py); empty for a clean run.
+    summary: styled-text,
 }
 
 export enum GuiState {
