@@ -71,8 +71,12 @@ export component AppWindow inherits Window {
 
     background: Theme.window_bg;
 
-    preferred-height: 480px;
-    preferred-width: 640px;
+    // The app opens maximized (see maximize_window in app.py); this is the size it
+    // returns to when un-maximized, and the smallest size the window can be dragged to.
+    preferred-height: Theme.smallest_window_height;
+    preferred-width: Theme.smallest_window_width;
+    min-height: Theme.smallest_window_height;
+    min-width: Theme.smallest_window_width;
 
     // [TODO]: verify that this works on windows / some platform that renders icons
     icon: @image-url("resources/navigation_games_logo_no_background.png");

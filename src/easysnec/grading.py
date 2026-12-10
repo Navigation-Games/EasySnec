@@ -185,6 +185,34 @@ class Grade:
 
         return scoring_output
 
+    @cached_property
+    def mistake_summary(self) -> str:
+        """One line for the result screen saying everything the runner missed.
+
+        Checkpoints are named by their position in the course (1 for the first
+        checkpoint, 2 for the second, ...), not by control code, because that's
+        how kids count them on their map.
+
+        Examples:
+            "Missed 2, 5 and 7"
+            "Missed the start, 3 and the finish"
+            "Out of order"   (nothing missed, but punched in the wrong order)
+            ""               (a clean run)
+        """
+        missed = [str(index + 1) for index in self.missed_checkpoint_indices]
+        if not self.input_data.start_time:
+            missed.insert(0, "the start")
+        if not self.input_data.finish_time:
+            missed.append("the finish")
+
+        if missed:
+            return "Missed " + join_with_and(missed)
+        if self.status != SuccessStatus.SUCCESS:
+            # Same rule as the "shuffle" mistake in to_slint(): every checkpoint,
+            # the start and the finish were punched, yet the run didn't pass.
+            return "Out of order"
+        return ""
+
     def to_slint(self, SlintGrade, SlintMistake, SlintMistakeType):
         mistakes = [
             SlintMistake(checkpoint=c + 1, type=SlintMistakeType.missed)
@@ -236,7 +264,16 @@ class Grade:
             result=status,
             time=time_text,
             mistakes=slint.ListModel(mistakes),
+            # The result screen shows this one line instead of the mistakes list.
+            summary=self.mistake_summary,
         )
+
+
+def join_with_and(items: list[str]) -> str:
+    """Join words the way you'd say them: "2", "2 and 5", "2, 5 and 7"."""
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
 
 
 @dataclass(frozen=True)

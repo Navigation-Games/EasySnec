@@ -1,79 +1,88 @@
-import { AboutSlint, VerticalBox, Button, ComboBox, ListView } from "std-widgets.slint";
+import { VerticalBox, ComboBox } from "std-widgets.slint";
 import { HorizontalDivider, OutlineButton } from "components.slint";
-import {Grade, Mistake, ResultType, MistakeType} from "datatypes.slint";
+import { Grade, MistakeType } from "datatypes.slint";
+import { Theme } from "theme.slint";
 
-
-component MistakeDisplay inherits Text {
-    in property<Mistake> mistake;
-
-    states [
-        missing when mistake.type == MistakeType.missed: {
-            text: "Missed Checkpoint \{mistake.checkpoint}!";
-        }
-
-        // [TODO]: why???? this should work with mistake.type == MistakeType.no_finish etc, but does not
-        no-start when mistake.checkpoint == -1: {
-            text: "Missed Start";
-        }
-        no-finish when mistake.checkpoint == -2: {
-            text: "Missed Finish";
-        }
-        shuffle when mistake.checkpoint == -3: {
-            text: "Out of Order";
-        }
-    ]
-
-
-    vertical-alignment: TextVerticalAlignment.center;
-    horizontal-alignment: TextHorizontalAlignment.center;
-
-    font-size: 40pt;
-    height: 80px;
-}
-
+// The result screen a runner sees after reading their card.
+//
+//   +--------------------------+--------------------------+
+//   | Frog                     |                          |
+//   | Change course to [Frog v]|          (face)          |
+//   | ------------------------ |                          |
+//   | Missed 2, 5 and 7        |       Time: 12:34        |
+//   |                          |      Almost there!       |
+//   |                          |        [Return to setup] |
+//   +--------------------------+--------------------------+
+//
+// Text sizes come from theme.slint and grow with the window (see `scale`).
 export component RunningWindow inherits Rectangle {
     // the default is useful for the slint viewer, and otherwise discarded
     in property <Grade> grade: {
-        course: "dog",
-        result: "success",
-        time: "now",
-        mistakes:[
-            {checkpoint:1, type: MistakeType.missed},
-            {checkpoint:2, type: MistakeType.missed},
-            {checkpoint:3, type: MistakeType.missed},
-            {checkpoint:4, type: MistakeType.missed},
-            {checkpoint:5, type: MistakeType.missed},
-        ],
+        course: "Frog",
+        result: "misses",
+        time: "12:34",
+        summary: "Missed 2, 5 and 7",
+        mistakes: [],
     };
 
-    // height: 900px;
-    // width: 1400px;
     in property <[string]> courses;
 
     callback request-return-to-settings;
     callback request-regrade(course:string);
+
+    // How much bigger than the smallest window this screen is: 1 at 640 x 480, 2 at
+    // twice that. Every text size below is multiplied by this. It uses whichever of
+    // width or height is tighter, so text never outgrows the window.
+    //
+    // It's updated when the size changes (the `changed` lines) rather than written as
+    // `scale: root.width / ...`. Text size affects layout, and layout affects this
+    // screen's size, so a plain formula would go round in a circle
+    // (Slint warns about a "binding loop").
+    property <float> scale: 1;
+    function update-scale() {
+        // This screen sits under the 40px header, hence the height minus 40px.
+        scale = max(1, min(
+            root.width / Theme.smallest_window_width,
+            root.height / (Theme.smallest_window_height - 40px)));
+    }
+    init => { update-scale(); }
+    changed width => { update-scale(); }
+    changed height => { update-scale(); }
 
     changed courses => {
         course-dropdown.current-index = 0;
         course-dropdown.current-value = courses[0];
     }
 
-
     changed grade => pop.start();
 
-
     HorizontalLayout {
-        alignment: LayoutAlignment.stretch;
+        // ---- Left half: which course, and what was missed ----
         VerticalBox {
-            horizontal-stretch: 0.5;
+            // Both halves stretch equally from zero, so each is always exactly half the
+            // window, however long the text in it is.
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
             padding: 10px;
             spacing: 8px;
-            HorizontalLayout{
-                spacing: 10px;
+
+            // The course being graded, big enough to read from where the child stands.
+            Text {
+                text: grade.course;
+                font-size: Theme.course_name_size * root.scale;
+                font-weight: 700;
+                overflow: elide;
+            }
+
+            // For the adult: regrade against a different course.
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
                 Text {
-                    text: "Course: ";
-                    vertical-alignment: TextVerticalAlignment.center;
-                    font-size: 25pt;
+                    text: "Change course to";
+                    font-size: Theme.change_course_label_size * root.scale;
+                    vertical-alignment: center;
                 }
                 course-dropdown := ComboBox {
                     model: courses;
@@ -85,15 +94,23 @@ export component RunningWindow inherits Rectangle {
 
             HorizontalDivider { }
 
-            ListView {
-                for item[index] in grade.mistakes: MistakeDisplay { mistake:item; }
+            // Everything missed, in one line (wraps if it's long), e.g. "Missed 2, 5 and 7".
+            Text {
+                text: grade.summary;
+                font-size: Theme.mistake_summary_size * root.scale;
+                wrap: word-wrap;
+                vertical-stretch: 1;
+                vertical-alignment: top;
             }
         }
 
+        // ---- Right half: face, time, message, and the way back to setup ----
         result-panel := VerticalBox {
-            horizontal-stretch: 0.5;
-            preferred-width: 200px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
 
+            // The face "pops" (shrinks and springs back) each time a new card is read.
             property <float> pop-progress: 1.0;
             animate pop-progress { duration: 600ms; easing: spring(0.4); }
             // for some reason, zero second timer works but just a raw function does not
@@ -109,7 +126,6 @@ export component RunningWindow inherits Rectangle {
                 }
             }
 
-
             image-holder := Rectangle {
                 vertical-stretch: 1;
                 response_image := Image {
@@ -119,17 +135,25 @@ export component RunningWindow inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                 }
             }
-            VerticalBox {
-                alignment: LayoutAlignment.start;
 
-                if !grade.time.is-empty: Text {
-                    font-size: 40pt;
-                    horizontal-alignment: TextHorizontalAlignment.center;
-                    text: "Time: \{grade.time}";
-                }
-                response_text := Text {
-                    font-size: 40pt;
-                    horizontal-alignment: TextHorizontalAlignment.center;
+            if !grade.time.is-empty: Text {
+                text: "Time: \{grade.time}";
+                font-size: Theme.time_size * root.scale;
+                horizontal-alignment: center;
+            }
+
+            response_text := Text {
+                font-size: Theme.result_message_size * root.scale;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            // In its own row, so it never covers the message above it.
+            HorizontalLayout {
+                alignment: end;
+                OutlineButton {
+                    text: "Return to setup";
+                    clicked => { request-return-to-settings(); }
                 }
             }
 
@@ -150,17 +174,6 @@ export component RunningWindow inherits Rectangle {
                     // response_image.source: @image-url("resources/OopsFace.png");
                 }
             ]
-        }
-    }
-
-    VerticalBox {
-        alignment: LayoutAlignment.end;
-        HorizontalLayout {
-            alignment: LayoutAlignment.end;
-            OutlineButton {
-                text: "Return to setup";
-                clicked => { request-return-to-settings(); }
-            }
         }
     }
 }
