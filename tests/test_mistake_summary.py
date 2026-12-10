@@ -1,4 +1,4 @@
-"""Tests for the one-line mistake summary on the result screen (Grade.mistake_summary)."""
+"""Tests for Grade.mistake_summary."""
 
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ from easysnec.grading import (
     out_of_place_positions,
 )
 
-# Frog's course, so the expected numbers are easy to follow:
-# checkpoint 1 is control 32, 2 is 40, 3 is 39, and so on.
+# position 1 is control 32, 2 is 40, 3 is 39, ...
 FROG = Course("Frog", False, [32, 40, 39, 38, 35, 34, 36, 37, 31, 33])
 
 START = dt.datetime(2025, 3, 14, 9, 30, 0)
@@ -26,7 +25,7 @@ FINISH = dt.datetime(2025, 3, 14, 10, 0, 0)
 
 
 def summary_for(controls, start=START, finish=FINISH) -> str:
-    """Grade a card that punched these controls, in this order, against Frog."""
+    """Summary for a card that punched `controls`, graded against Frog."""
     punches = [
         (control, START + dt.timedelta(minutes=i + 1)) for i, control in enumerate(controls)
     ]
@@ -62,7 +61,7 @@ def test_missed_start_and_finish_go_in_the_same_line():
 
 
 def test_wrong_order_lists_the_punch_order_and_highlights_the_misplaced_number():
-    # Every checkpoint punched, but 2 and 3 swapped (40 and 39). The 3 came too early.
+    # 2 and 3 swapped
     dash = " - "
     expected = "All found, but wrong order:  \n" + dash.join(
         ["1", highlight(3), "2", "4", "5", "6", "7", "8", "9", "10"]
@@ -71,18 +70,18 @@ def test_wrong_order_lists_the_punch_order_and_highlights_the_misplaced_number()
 
 
 def test_missed_checkpoints_win_over_wrong_order():
-    # Swapped 2 and 3, and skipped 10: only the miss is reported.
+    # swapped 2 and 3, and skipped 10
     assert summary_for([32, 39, 40, 38, 35, 34, 36, 37, 31]) == "Missed 10"
 
 
 @pytest.mark.parametrize(
     "order, expected",
     [
-        ([1, 2, 3, 4, 5], set()),  # in order
-        ([1, 3, 2, 4, 5], {3}),  # swap: the one that came too early
-        ([1, 5, 2, 3, 4], {5}),  # one jumped way ahead: only it is out of place
+        ([1, 2, 3, 4, 5], set()),
+        ([1, 3, 2, 4, 5], {3}),  # tie: the one that came too early
+        ([1, 5, 2, 3, 4], {5}),
         ([3, 1, 2, 4, 5], {3}),
-        ([2, 1, 4, 3, 5], {2, 4}),  # two separate swaps
+        ([2, 1, 4, 3, 5], {2, 4}),
     ],
 )
 def test_out_of_place_positions(order, expected):

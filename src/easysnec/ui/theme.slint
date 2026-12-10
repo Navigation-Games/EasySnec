@@ -22,23 +22,17 @@ export global Theme {
     out property <color> info_blue: #cbd9ff;
     out property <color> bad_red: #ff9090;
 
-    // ---- Window sizes ----
-    // The app opens maximized, but every screen must still fit in this smallest window.
+    // smallest window size
     out property <length> smallest_window_width: 640px;
     out property <length> smallest_window_height: 480px;
 
-    // ---- Start screen ----
     out property <length> start_message_size: 32px;       // "Press START to begin."
 
-    // ---- Result screen text sizes ----
-    // Each size is what the text looks like in the smallest window (640 x 480).
-    // In a bigger window, the result screen scales all of them up by the same amount,
-    // so to make something bigger or smaller, change its number here.
+    // result screen sizes at the smallest window; scaled up with the window
     out property <length> course_name_size: 40px;        // "Frog"
     out property <length> change_course_label_size: 13px; // "Change course to"
     out property <length> mistake_summary_size: 26px;     // "Missed 2, 5 and 7"
     out property <length> time_size: 40px;                // "12:34"
 
-    // Empty space between the "Change course to" line and the "Missed ..." line.
     out property <length> space_above_summary: 40px;
 }
