@@ -8,10 +8,13 @@ import {
     LineEdit,
 } from "std-widgets.slint";
 import { Course, Utils } from "datatypes.slint";
+import { OutlineButton } from "components.slint";
 
 export component CourseEditor inherits VerticalBox {
 
     pure callback display_course(course: Course) -> string;
+
+    callback request-return-to-settings;
 
     property <int> selected_course_idx: -1;
 
@@ -129,6 +132,17 @@ export component CourseEditor inherits VerticalBox {
             clicked => {
                 courses_line.clear-focus();
                 root.courses[selected_course_idx].checkpoints.remove(root.courses[selected_course_idx].checkpoints.length - 1)
+            }
+        }
+    }
+
+    VerticalBox {
+        alignment: LayoutAlignment.end;
+        HorizontalLayout {
+            alignment: LayoutAlignment.end;
+            OutlineButton {
+                text: "Return to setup";
+                clicked => { request-return-to-settings(); }
             }
         }
     }

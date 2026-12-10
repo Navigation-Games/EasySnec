@@ -16,21 +16,14 @@ export component AppWindow inherits Window {
     in property<[string]> score_mode_options;
     out property<string> score_mode;
 
-    in-out property <[CourseSet]> course_sets: [
-        {name: "Cambridge Plays", courses: [
-            { name: "bird", checkpoints: [31, 35] },
-            { name: "bee", checkpoints: [31, 35] },
-        ], enabled: true},
-        {name: "Some other thing", courses: [
-            { name: "bat", checkpoints: [31, 35] },
-        ], enabled: false}
-    ];
+    in-out property <[CourseSet]> course_sets: [];
 
     in property <Grade> grade;
     in property <[string]> courses;
 
     property <[Course]> course_editor_courses: course_sets[selected_course_set_idx].courses;
     property <int> selected_course_set_idx: 0;
+    property <CourseSet> selected_course_set;
 
     callback request-decorative-button();
     callback request-connect-si(port:string);
@@ -145,6 +138,10 @@ export component AppWindow inherits Window {
             request-connect-si(port) => { request-connect-si(port); }
             request-update-course-sets(course-sets) => { request-update-course-sets(course-sets); }
             request-start => {root.guiState = GuiState.running}
+            request-course-editor(index) => {
+                root.guiState = GuiState.editor;
+                root.selected_course_set_idx = index;
+            }
 
             score_mode_options: score_mode_options;
         }
@@ -157,6 +154,11 @@ export component AppWindow inherits Window {
         if guiState == GuiState.editor: CourseEditor {
             courses: course_editor_courses;
             display-course(course) => { display-course(course) }
+            request-return-to-settings => {
+                // push any edits to python so scoring uses them
+                request-update-course-sets(course_sets);
+                root.guiState = GuiState.settings;
+            }
         }
     }
 }

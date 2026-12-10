@@ -80,7 +80,7 @@ class AppWindowPy(AppWindow):
     # everything that doesnt have an underscore should be a slint property
     _si_reader: SIReaderReadout | MockSIReader | None = None
     _serial_interface: SerialInterface
-    _input_data: InputData | None
+    _input: InputData | None = None
     _previous_all_ports: list[ListPortInfo] = []
     _course_manager: CourseManager = CourseManager()
 
@@ -131,14 +131,31 @@ class AppWindowPy(AppWindow):
         ])
     @slint.callback
     def request_update_course_sets(self, course_sets):
+        # Rows can be either slint structs or dicts depending on whether slint has written to them.
+        def field(obj, name):
+            return obj[name] if isinstance(obj, dict) else getattr(obj, name)
+
         print({
-            course_set.name: course_set.enabled
+            field(course_set, "name"): field(course_set, "enabled")
             for course_set in course_sets
         })
-        self._course_manager.update(enabled_dict={
-            course_set.name: course_set.enabled
-            for course_set in course_sets
-        })
+
+        for slint_set in course_sets:
+            course_set = self._course_manager.course_sets.get(field(slint_set, "name"))
+            if course_set is None:
+                continue
+
+            old_courses = course_set.courses
+            course_set.enabled = field(slint_set, "enabled")
+            course_set.courses = [
+                Course(
+                    field(course, "name"),
+                    # is_score_o isn't represented in slint, so carry it over by position
+                    old_courses[i].is_score_o if i < len(old_courses) else False,
+                    [int(station) for station in field(course, "checkpoints")],
+                )
+                for i, course in enumerate(field(slint_set, "courses"))
+            ]
 
         # If a scan has apready been performed, lets re-grade it
         if self._input:

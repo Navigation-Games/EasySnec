@@ -9,6 +9,7 @@ export component SettingsWindow inherits VerticalLayout {
     in property <bool> feature_flag_course_sets;
 
     callback request-start;
+    callback request-course-editor(selected_course_idx:int);
     callback request-connect-si(port:string);
     callback request-update-course-sets(course_sets:[CourseSet]);
 
@@ -94,6 +95,8 @@ export component SettingsWindow inherits VerticalLayout {
                 y: 5px;
 
                 text: "✏️";
+
+                clicked => request-course-editor(index);
             }
         }
     }
