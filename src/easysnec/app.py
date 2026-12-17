@@ -78,7 +78,7 @@ class AppWindowPy(AppWindow):
     # everything that doesnt have an underscore should be a slint property
     _si_reader: SIReaderReadout | MockSIReader | None = None
     _serial_interface: SerialInterface
-    _input_data: InputData | None
+    _input: InputData | None = None
     _previous_all_ports: list[ListPortInfo] = []
     _course_manager: CourseManager = CourseManager()
 
