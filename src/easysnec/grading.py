@@ -3,15 +3,16 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections import Counter
+from collections.abc import Iterable
 
 # from pydantic.dataclasses import dataclass
 from dataclasses import dataclass
 from enum import Enum
 from functools import cached_property
-from collections.abc import Iterable
-from easysnec.courses import Course, ANIMAL_MAPPING, EMOJI_MAPPING
 
 import slint
+
+from easysnec.courses import EMOJI_MAPPING, Course
 
 
 class SuccessStatus(Enum):
@@ -37,7 +38,7 @@ class InputData:
     )  # TODO: this should be generated internally, and not taken as an arg
 
     @classmethod
-    def from_si_result(self, si_result: dict) -> InputData:
+    def from_si_result(cls, si_result: dict) -> InputData:
         # TODO: this seems like exactly the sort of thing Pydantic is well suited for
         return InputData(
             card_id=si_result["card_number"],
@@ -82,9 +83,7 @@ class Grade:
             or self.input_data.finish_time < self.input_data.start_time
         ):
             return SuccessStatus.INCOMPLETE
-        elif self.found_in_order == len(self.course.stations):
-            return SuccessStatus.SUCCESS
-        elif (
+        elif self.found_in_order == len(self.course.stations) or (
             set(self.course.stations) == set(self.input_data.stations)
             and self.score_type is ScoreType.SCORE_O
         ):
@@ -119,8 +118,6 @@ class Grade:
                 else:
                     # TODO: see triResultatsScore() and getMissed() in ResultatPuce.java from EasyGecNG
                     return 0
-
-        raise ValueError(f"I don't know how to score {self.score_type}")
 
     @cached_property
     def missed_checkpoints(self) -> list[int]:
@@ -184,8 +181,6 @@ class Grade:
                     )
             case SuccessStatus.INCOMPLETE:
                 scoring_output = "Missing start or finish checkpoint!"
-            case _:
-                scoring_output = ""
 
         return scoring_output
 
@@ -258,12 +253,13 @@ class Grade:
             mistakes.append(SlintMistake(checkpoint=-3, type=SlintMistakeType.shuffle))
 
         # TODO: There ought to be some sort of mapping from slint's enums to ours
-        if self.status == SuccessStatus.SUCCESS:
-            status = "success"
-        if self.status == SuccessStatus.INCOMPLETE:
-            status = "incomplete"
-        if self.status == SuccessStatus.MISSES:
-            status = "misses"
+        match self.status:
+            case SuccessStatus.SUCCESS:
+                status = "success"
+            case SuccessStatus.INCOMPLETE:
+                status = "incomplete"
+            case SuccessStatus.MISSES:
+                status = "misses"
 
         if not self.input_data.start_time or not self.input_data.finish_time:
             time_text = ""
@@ -338,4 +334,3 @@ class OutputData:
     course_name: str
     success_status: SuccessStatus
     missed_checkpoints: list[int]
-

@@ -1,8 +1,11 @@
 from __future__ import annotations
+
 import datetime as dt
-from easysnec.grading import InputData, Grade, Course, SuccessStatus, ScoreType
 import uuid
+
 import pytest
+
+from easysnec.grading import Course, Grade, InputData, ScoreType, SuccessStatus
 
 
 def generate_input_from_station_list(stations):
@@ -66,44 +69,11 @@ def test_get_closest_course():
 
 @pytest.mark.xfail
 def test_classic_o():
-    _course = [1, 2, 3, 4, 5, 6]
-
-    # TODO: (input, expected score)?
-    _cases = [
-        [1, 2, 3, 4, 5, 6],  # -> time
-        [1, 2, 3, 4, 5],  # -> 0
-        [1, 2, 3, 4, 5, "5"],  # -> 0
-        [1, 2, 4, 3, 5, 6],  # -> 0
-        [6, 5, 4, 3, 2, 1],  # -> 0
-        [1, 3, 2, 6, 7, 4, 5],  # -> 0
-        [2, 3, 4, 5, 6],  # -> 0
-        [3, 2, 6, 4, 5, 1][6],  # -> 0  # -> 0
-        [],  # -> 0
-        [8],  # -> 0
-        [2, 2, 2, 2, 2, 2, 2],  # -> 0
-    ]
-
     raise NotImplementedError()
 
 
 @pytest.mark.xfail
 def test_score_o():
-    _course = [1, 2, 3, 4, 5, 6]
-
-    # TODO: (input, expected score)?
-    _cases = [
-        [1, 2, 3, 4, 5, 6],  # -> 6
-        [1, 2, 3, 4, 5],  # -> 5
-        [1, 2, 3, 4, 5, 5],  # -> 5
-        [1, 2, 4, 3, 5, 6],  # -> 6
-        [6, 5, 4, 3, 2, 1],  # -> 6
-        [1, 3, 2, 6, 7, 4, 5],  # -> 6
-        [2, 3, 4, 5, 6],  # -> 5
-        [3, 2, 6, 4, 5, 1][6],  # -> 6  # -> 1
-        [],  # -> 0
-        [8],  # -> 0
-        [2, 2, 2, 2, 2, 2, 2],  # -> 1
-    ]
     raise NotImplementedError()
 
 

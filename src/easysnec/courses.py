@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class Course:
     course_name: str
@@ -41,10 +42,12 @@ EMOJI_MAPPING = {
 }
 
 
-class CourseManager():
-    course_sets:dict[str, CourseSet] = {}
+class CourseManager:
+    course_sets: dict[str, CourseSet]
 
     def __init__(self):
+        self.course_sets = {}
+
         # default course set
         self.add_course_set(CourseSet(
             name = "10-checkpoint Animal-O",
