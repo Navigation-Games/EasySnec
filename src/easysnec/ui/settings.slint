@@ -47,19 +47,22 @@ export component SettingsWindow inherits VerticalLayout {
 
     states [
         ready when si_connected: {
-            big_message.text: "You're connected. Press START to begin";
+            big_message.text: "You're connected to the card reader.\nPress START to begin.";
             start_button.enabled: true;
         }
 
         not-ready when !si_connected: {
-            big_message.text: "Connect reader and select port to get started";
+            big_message.text: "Connect the card reader and select its port to get started.";
             start_button.enabled: false;
         }
     ]
 
 
     big_message := Text {
-        font-size: 17pt;
+        font-size: Theme.start_message_size * 1rem;
+        font-weight: 700;
+        color: black;
+        wrap: word-wrap;
         horizontal-alignment: TextHorizontalAlignment.center;
         vertical-alignment: TextVerticalAlignment.center;
     }
@@ -95,7 +98,7 @@ export component SettingsWindow inherits VerticalLayout {
         background: Theme.chrome_bg;
         drop-shadow-blur: 2px;
         drop-shadow-color: Theme.chrome_shadow;
-        height: 40px;
+        height: 3rem;  // grows with the text, so Start fits
 
         Rectangle {
             y: 0;

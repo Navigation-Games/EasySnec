@@ -47,7 +47,7 @@ class CourseManager():
     def __init__(self):
         # default course set
         self.add_course_set(CourseSet(
-            name = "Cambridge Plays Animal-O 10s",
+            name = "10-checkpoint Animal-O",
             enabled = True,
             courses = [
                 Course("Frog", False, [32, 40, 39, 38, 35, 34, 36, 37, 31, 33]),
@@ -57,7 +57,7 @@ class CourseManager():
             ]
         ))
         self.add_course_set(CourseSet(
-            name = "Cambridge Plays Animal-O 5s",
+            name = "5-checkpoint Animal-O",
             enabled = False,
             courses = [
                 Course("Lion", False, [31, 33, 36, 38, 39]),

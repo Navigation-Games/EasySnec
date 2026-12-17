@@ -21,4 +21,18 @@ export global Theme {
     out property <color> success_green: #9ae99d;
     out property <color> info_blue: #cbd9ff;
     out property <color> bad_red: #ff9090;
+
+    // smallest window size
+    out property <length> smallest_window_width: 640px;
+    out property <length> smallest_window_height: 480px;
+
+    // Text size at the smallest window; grows with the window (app_window.slint).
+    // Sizes below are multiples of this (used as `* 1rem`).
+    out property <length> base_font_size: 13px;
+
+    out property <float> start_message_size: 2.5;   // "Press START to begin."
+    out property <float> course_name_size: 3;       // "Frog"
+    out property <float> mistake_summary_size: 2;   // "Missed 2, 5 and 7"
+    out property <float> time_size: 3;              // "12:34"
+    out property <float> space_above_summary: 3;
 }
