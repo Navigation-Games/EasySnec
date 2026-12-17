@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections import Counter
 
 # from pydantic.dataclasses import dataclass
 from dataclasses import dataclass
 from enum import Enum
 from functools import cached_property
-from pyxdameraulevenshtein import damerau_levenshtein_distance
 from collections.abc import Iterable
 from easysnec.courses import Course, ANIMAL_MAPPING, EMOJI_MAPPING
 
@@ -52,22 +52,16 @@ class InputData:
     def stations(self) -> list[int]:
         return [punch[0] for punch in self.punches]
 
+    def _course_rank(self, course: Course) -> tuple[float, int]:
+        # Best match: the largest share of the course found in order. On a tie, the shorter course.
+        found = longest_in_order(course.stations, self.stations)
+        return (-found / len(course.stations), len(course.stations))
+
     def get_closest_course(self, courses: Iterable[Course]) -> Course:
-        # return the course most similar to what the user did, according to damerau_levenshtein
-        return min(
-            courses,
-            key=lambda course: damerau_levenshtein_distance(
-                self.stations, course.stations
-            ),
-        )
+        return min(courses, key=self._course_rank)
 
     def get_courses_sorted(self, courses: Iterable[Course]) -> Iterable[Course]:
-        return sorted(
-            courses,
-            key=lambda course: damerau_levenshtein_distance(
-                self.stations, course.stations
-            ),
-        )
+        return sorted(courses, key=self._course_rank)
 
     def score_against(
         self, course: Course, score_type: ScoreType = ScoreType.ANIMAL_O
@@ -88,7 +82,7 @@ class Grade:
             or self.input_data.finish_time < self.input_data.start_time
         ):
             return SuccessStatus.INCOMPLETE
-        elif self.course.stations == self.input_data.stations:
+        elif self.found_in_order == len(self.course.stations):
             return SuccessStatus.SUCCESS
         elif (
             set(self.course.stations) == set(self.input_data.stations)
@@ -97,6 +91,11 @@ class Grade:
             return SuccessStatus.SUCCESS
         else:
             return SuccessStatus.MISSES
+
+    @cached_property
+    def found_in_order(self) -> int:
+        # Extra and repeated punches are skipped.
+        return longest_in_order(self.course.stations, self.input_data.stations)
 
     @cached_property
     def score(self) -> float:
@@ -113,7 +112,7 @@ class Grade:
                 )
             case ScoreType.CLASSIC_O | ScoreType.ANIMAL_O:
                 # we care about order. Score is time if you did the course correctly, else 0
-                if self.course.stations == self.input_data.stations:
+                if self.status is SuccessStatus.SUCCESS:
                     d = self.input_data
                     assert d.finish_time is not None and d.start_time is not None
                     return 1 / (d.finish_time - d.start_time).seconds
@@ -141,11 +140,16 @@ class Grade:
 
     @cached_property
     def missed_checkpoint_indices(self) -> list[int]:
-        return [
-            index
-            for index, station in enumerate(self.course.stations)
-            if station not in self.input_data.stations
-        ]
+        # A control the course visits twice is missed once per visit not punched.
+        # Later visits count as missed first.
+        unpunched = Counter(self.course.stations) - Counter(self.input_data.stations)
+        indices = []
+        for index in reversed(range(len(self.course.stations))):
+            station = self.course.stations[index]
+            if unpunched[station] > 0:
+                unpunched[station] -= 1
+                indices.append(index)
+        return sorted(indices)
 
     @cached_property
     def extra_checkpoints(self) -> list[str]:
@@ -205,6 +209,8 @@ class Grade:
         "Missed 2, 5 and the finish" or "All found, but wrong order:" + sequence.
         Empty for a clean run.
         """
+        if self.status is SuccessStatus.SUCCESS:
+            return ""
         missed = [str(index + 1) for index in self.missed_checkpoint_indices]
         if not self.input_data.start_time:
             missed.insert(0, "the start")
@@ -274,6 +280,22 @@ class Grade:
             mistakes=slint.ListModel(mistakes),
             summary=slint.StyledText.from_markdown(self.mistake_summary),
         )
+
+
+def longest_in_order(course: list[int], punches: list[int]) -> int:
+    """How many of the course's controls were punched in course order.
+
+    Extra and repeated punches are skipped (longest common subsequence).
+    """
+    # best[i][j]: the answer for course[i:] and punches[j:]
+    best = [[0] * (len(punches) + 1) for _ in range(len(course) + 1)]
+    for i in reversed(range(len(course))):
+        for j in reversed(range(len(punches))):
+            if course[i] == punches[j]:
+                best[i][j] = best[i + 1][j + 1] + 1
+            else:
+                best[i][j] = max(best[i + 1][j], best[i][j + 1])
+    return best[0][0]
 
 
 HIGHLIGHT_COLOR = "#d62d20"
