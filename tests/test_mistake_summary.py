@@ -99,3 +99,8 @@ def test_out_of_place_positions(order, expected):
 )
 def test_join_with_and(items, expected):
     assert join_with_and(items) == expected
+
+
+def test_extra_and_early_punches_on_a_correct_run_have_no_summary():
+    # Control 38 punched early, then the whole course in order.
+    assert summary_for([38] + FROG.stations) == ""

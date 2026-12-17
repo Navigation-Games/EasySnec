@@ -135,3 +135,65 @@ def test_no_finish(example_course, example_input_no_finish):
     grade = Grade(example_input_no_finish, example_course, ScoreType.SCORE_O)
 
     assert grade.status == SuccessStatus.INCOMPLETE
+
+
+LION = Course("Lion", False, [31, 33, 36, 38, 39])
+
+
+def grade_for(stations, course=LION):
+    return Grade(generate_input_from_station_list(stations), course, ScoreType.ANIMAL_O)
+
+
+@pytest.mark.parametrize(
+    "stations",
+    [
+        [31, 33, 36, 38, 39],
+        [31, 33, 34, 36, 38, 39],  # extra in the middle
+        [40, 31, 33, 55, 36, 38, 32, 39, 40],  # extras before, inside and after
+        [31, 33, 33, 36, 38, 39],  # double punch
+        [31, 33, 36, 33, 38, 39],  # went back to an earlier control
+    ],
+)
+def test_extra_and_repeated_punches_succeed(stations):
+    grade = grade_for(stations)
+    assert grade.status == SuccessStatus.SUCCESS
+    assert grade.missed_checkpoint_indices == []
+
+
+def test_missing_control_is_reported_by_position():
+    grade = grade_for([31, 31, 33, 38, 39])  # double punch, 36 (3rd) skipped
+    assert grade.status == SuccessStatus.MISSES
+    assert grade.missed_checkpoint_indices == [2]
+
+
+def test_wrong_order_is_not_a_miss():
+    grade = grade_for([31, 36, 33, 38, 39])
+    assert grade.status == SuccessStatus.MISSES
+    assert grade.missed_checkpoint_indices == []
+
+
+LOOP = Course("Loop", False, [31, 33, 36, 33, 38])  # visits 33 twice
+
+
+def test_course_that_visits_a_control_twice():
+    assert grade_for([31, 33, 36, 33, 38], LOOP).status == SuccessStatus.SUCCESS
+    assert grade_for([31, 33, 40, 36, 33, 38], LOOP).status == SuccessStatus.SUCCESS
+
+
+def test_skipping_the_second_visit_is_a_miss():
+    grade = grade_for([31, 33, 36, 38], LOOP)
+    assert grade.status == SuccessStatus.MISSES
+    assert grade.missed_checkpoint_indices == [3]
+
+
+def test_closest_course_ignores_extra_punches():
+    courses = [LION, Course("Dog", False, [33, 32, 40, 38, 34])]
+    punches = generate_input_from_station_list([32, 31, 33, 55, 36, 38, 40, 39])
+    assert punches.get_closest_course(courses) == LION
+
+
+def test_closest_course_prefers_the_shorter_on_a_tie():
+    short = Course("Short", False, [1, 2])
+    long = Course("Long", False, [1, 2, 3])
+    punches = generate_input_from_station_list([1, 2, 3])  # both found in full
+    assert punches.get_closest_course([long, short]) == short
