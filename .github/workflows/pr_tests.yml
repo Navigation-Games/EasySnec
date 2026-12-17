@@ -27,6 +27,13 @@ jobs:
         - name: Setup Python
           uses: astral-sh/setup-uv@803947b9bd8e9f986429fa0c5a41c367cd732b41 # v7.2.1
 
+        # The slint wheel dynamically links these; the runner image lacks libinput
+        - name: Install slint system libraries
+          run: |
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends \
+              libinput10 libxkbcommon0 libgbm1 libudev1 libfontconfig1
+
         - name: Run pytest
           run: uv run --frozen pytest
     
