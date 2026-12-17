@@ -1,10 +1,12 @@
 from __future__ import annotations
-from easysnec.grading import OutputData, SuccessStatus, Course, InputData
 
 import datetime as dt
-import pytest
 import uuid
+
+import pytest
 import typeguard
+
+from easysnec.grading import Course, InputData, OutputData, SuccessStatus
 
 # this will add type checking to all functions we declare. Ideally this would go in pyproject.toml, however
 # then the following imports would slip through, as pytest runs the conftest first

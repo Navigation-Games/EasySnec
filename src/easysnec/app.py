@@ -1,29 +1,30 @@
 from __future__ import annotations
-from tabnanny import check
-from serial.tools.list_ports_common import ListPortInfo
-from typing import override, Protocol, Self
+
 import asyncio
-from itertools import zip_longest
 import logging
-import time
 import pprint
 import random
+import sys
+import time
+from itertools import zip_longest
 from pathlib import Path
+from typing import Protocol, Self, override
 
-import playsound3
 import click
+import playsound3
+import serial.tools.list_ports
 import slint
 import slint.models
+from serial.tools.list_ports_common import ListPortInfo
 from sportident import (
-    SIReaderReadout,
-    SIReaderException,
     SIReaderCardChanged,
+    SIReaderException,
+    SIReaderReadout,
     SIReaderTimeout,
 )
-import serial.tools.list_ports
 
-from easysnec.grading import InputData, ScoreType, Grade, SuccessStatus
 from easysnec.courses import Course, CourseManager
+from easysnec.grading import Grade, InputData, ScoreType, SuccessStatus
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ except slint.CompileError as e:
     for d in e.diagnostics:
         print(d)
     print("could not compile!")
-    quit(1)
+    sys.exit(1)
 
 
 # define the connection to the main window
@@ -81,7 +82,7 @@ class AppWindowPy(AppWindow):
     _si_reader: SIReaderReadout | MockSIReader | None = None
     _serial_interface: SerialInterface
     _input: InputData | None = None
-    _previous_all_ports: list[ListPortInfo] = []
+    _previous_all_ports: list[ListPortInfo] = []  # noqa: RUF012
     _course_manager: CourseManager = CourseManager()
 
     # CALLBACKS
@@ -210,7 +211,7 @@ class AppWindowPy(AppWindow):
         try:
             if not self._si_reader.poll_sicard():
                 return
-        except OSError as e:
+        except OSError:
             # print("THIS DOESNT WORK!")
             self.si_connected = False
 
@@ -221,7 +222,7 @@ class AppWindowPy(AppWindow):
             self._si_reader.ack_sicard()
 
             courses = list(self._input.get_courses_sorted(  self._course_manager.get_enabled_courses()  ))
-            self.courses = slint.ListModel(map(lambda x: x.course_name, courses))
+            self.courses = slint.ListModel(x.course_name for x in courses)
 
             best_guess_course = courses[0]
 
@@ -233,7 +234,6 @@ class AppWindowPy(AppWindow):
             logger.warning(f"exception: {e}")
 
     def _report_output(self, input: InputData, course: Course):
-
         runner_grade = input.score_against(
             course,
             ScoreType.ANIMAL_O,  # TODO: un-hardcode
@@ -259,8 +259,10 @@ class AppWindowPy(AppWindow):
 
     @slint.callback
     def request_regrade(self, course: str):
-        course_obj = next(iter(filter(lambda x: x.course_name == course,  self._course_manager.get_enabled_courses()  )))
-        self._report_output(self._input, course_obj)
+        course_obj = next(iter(filter(lambda x: x.course_name == course,  self._course_manager.get_enabled_courses())))
+
+        if self._input:
+            self._report_output(self._input, course_obj)
 
 
     # UTILITY FUNCTIONS
@@ -297,7 +299,7 @@ class ConcreteSerialInterface(SerialInterface):
         # macOS's built-in debug-console and Bluetooth ports): probing one
         # blocks for ~10s waiting on a reply that never comes.
         return [
-            port.device
+            ListPortInfo(port.device)
             for port in serial.tools.list_ports.comports()
             if port.vid is not None
         ]
@@ -333,7 +335,7 @@ class MockSIReader:
 
     def ack_sicard(self):
         print("beep!")
-        pass  # noop
+        # noop
 
 
 # crazy person serial interactions
@@ -343,7 +345,7 @@ class MockWindowPy(MockWindow, SerialInterface):
 
     @override
     def get_port_list(self) -> list[ListPortInfo]:
-        ports = [port.device for port in serial.tools.list_ports.comports()]
+        ports = [ListPortInfo(port.device) for port in serial.tools.list_ports.comports()]
 
         if self.si_reader_connection_status:
             ports.append(self.si_reader_port) # TODO: this is not a ListPortInfo!!
